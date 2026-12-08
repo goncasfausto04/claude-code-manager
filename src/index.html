@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claude Code Manager</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #fff; --side: #efede6; --ink: #1f1e1b; --muted: #6b6860; --line: #e2dfd5;
+    --hover: #0000000a; --accent: #c4623d; --accent-soft: #c4623d1f; --danger: #b3261e; --ok: #2e7d4f;
+    --terminal: #3b6ea8; --vscode: #2f8f9d; --app: #c4623d; --other: #7a7468;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1a17; --panel: #24231f; --side: #201f1b; --ink: #ecebe6; --muted: #a29e93; --line: #37352f;
+            --hover: #ffffff0d; --accent: #e07b55; --accent-soft: #e07b5526; --danger: #ef6b62; --ok: #5cc28a;
+            --terminal: #7aa7dc; --vscode: #6cc3cf; --app: #e48a64; --other: #a8a293; }
+  }
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink);
+         display: grid; grid-template-columns: 250px 1fr; }
+  button { font: inherit; color: inherit; }
+  kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); }
+
+  /* ---------- sidebar ---------- */
+  aside { background: var(--side); border-right: 1px solid var(--line); height: 100vh; position: sticky; top: 0;
+          display: flex; flex-direction: column; overflow: hidden; }
+  .brand { padding: 16px 16px 10px; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .brand .logo { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); color: #fff; display: grid;
+                 place-items: center; font-size: 13px; }
+  .nav { padding: 0 8px; }
+  .navbtn { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 8px 10px;
+            border-radius: 8px; cursor: pointer; text-align: left; font-weight: 500; }
+  .navbtn:hover { background: var(--hover); }
+  .navbtn.on { background: var(--panel); box-shadow: 0 1px 2px #0000001a; }
+  .navbtn .ico { width: 18px; text-align: center; }
+  .navbtn .n { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .side-h { padding: 18px 18px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+  .projects { flex: 1; overflow: auto; padding: 0 8px 8px; }
+  .projbtn { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 6px 10px;
+             border-radius: 8px; cursor: pointer; text-align: left; }
+  .projbtn:hover { background: var(--hover); }
+  .projbtn.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .projbtn .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .projbtn .n { font-size: 12px; color: var(--muted); }
+  .side-foot { border-top: 1px solid var(--line); padding: 10px 12px; display: flex; gap: 8px; }
+  .side-foot button { flex: 1; }
+
+  /* ---------- main ---------- */
+  main { min-width: 0; height: 100vh; overflow: auto; }
+  .topbar { position: sticky; top: 0; z-index: 4; background: color-mix(in srgb, var(--bg) 92%, transparent);
+            backdrop-filter: blur(6px); padding: 16px 28px 12px; border-bottom: 1px solid var(--line); }
+  .topbar h1 { margin: 0 0 10px; font-size: 20px; font-weight: 650; display: flex; align-items: baseline; gap: 10px; }
+  .topbar h1 small { font-size: 13px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .search { position: relative; flex: 1; min-width: 220px; max-width: 420px; }
+  .search input { width: 100%; padding: 8px 34px 8px 32px; border-radius: 9px; border: 1px solid var(--line);
+                  background: var(--panel); color: var(--ink); font: inherit; }
+  .search input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .search .mag { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .search kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); }
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
+  .seg button { border: 0; background: none; padding: 5px 11px; border-radius: 7px; cursor: pointer; display: flex; gap: 6px;
+                align-items: center; white-space: nowrap; }
+  .seg button:hover { background: var(--hover); }
+  .seg button.on { background: var(--ink); color: var(--panel); }
+  .seg .n { font-size: 11.5px; opacity: .7; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+  select { font: inherit; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .content { padding: 8px 28px 110px; max-width: 1100px; }
+
+  .btn { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.danger { color: var(--danger); }
+  .btn.danger.solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .icon { border: 0; background: none; width: 30px; height: 30px; border-radius: 7px; cursor: pointer; color: var(--muted);
+          display: grid; place-items: center; font-size: 15px; }
+  .icon:hover { background: var(--hover); color: var(--ink); }
+  .icon.del:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+  .section { display: flex; align-items: center; gap: 10px; margin: 22px 0 8px; padding: 0 4px; }
+  .section h2 { margin: 0; font-size: 13px; font-weight: 650; display: flex; gap: 8px; align-items: center; }
+  .section .n { color: var(--muted); font-weight: 400; }
+  .section .line { flex: 1; height: 1px; background: var(--line); }
+  .section label { font-size: 12px; color: var(--muted); display: flex; gap: 5px; align-items: center; cursor: pointer; }
+
+  .list { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .item { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; padding: 11px 12px 11px 14px;
+          border-top: 1px solid var(--line); cursor: pointer; position: relative; }
+  .item:first-child { border-top: 0; }
+  .item:hover { background: var(--hover); }
+  .item.sel { background: var(--accent-soft); }
+  .item input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; opacity: .35; }
+  .item:hover input[type=checkbox], .item input:checked, body.selecting .item input[type=checkbox] { opacity: 1; }
+  .item .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .m { color: var(--muted); font-size: 12.5px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .item .m .sep { opacity: .5; }
+  .item .s { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+  .item .acts { display: flex; gap: 2px; opacity: 0; transition: opacity .1s; }
+  .item:hover .acts, .item:focus-within .acts { opacity: 1; }
+  .item input.rename { width: 100%; font: inherit; font-weight: 600; padding: 3px 7px; border: 1px solid var(--accent);
+                       border-radius: 6px; background: var(--bg); color: var(--ink); }
+  .pill { font-size: 11px; padding: 0 7px; border-radius: 999px; font-weight: 600; border: 1px solid currentColor; line-height: 17px; }
+  .pill.src { border: 0; padding: 0; display: inline-flex; gap: 5px; align-items: center; font-weight: 500; }
+
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; }
+  .empty .big { font-size: 34px; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 12px 4px 0; }
+
+  .bulk { position: fixed; bottom: 22px; left: calc(50% + 125px); transform: translate(-50%, 200%); transition: transform .18s, visibility .18s; visibility: hidden;
+          background: var(--ink); color: var(--panel); padding: 8px 8px 8px 16px; border-radius: 12px; display: flex; gap: 8px;
+          align-items: center; box-shadow: 0 8px 28px #0005; z-index: 8; }
+  .bulk.show { transform: translate(-50%, 0); visibility: visible; }
+  .bulk .btn { background: transparent; color: var(--panel); border-color: #fff4; }
+  .bulk .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+  /* memories */
+  .mem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; cursor: pointer;
+          display: flex; flex-direction: column; gap: 4px; min-height: 104px; }
+  .card:hover { border-color: var(--muted); }
+  .card .t { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .card .d { color: var(--muted); font-size: 12.5px; flex: 1; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .f { color: var(--muted); font-size: 11.5px; }
+  .card.add { border-style: dashed; align-items: center; justify-content: center; color: var(--muted); font-weight: 500; }
+  .card.add:hover { color: var(--accent); border-color: var(--accent); }
+  .type-user { color: #8e5bd0; } .type-feedback { color: #c27c0e; } .type-project { color: var(--vscode); } .type-reference { color: var(--terminal); }
+
+  /* dialogs */
+  dialog { border: 0; border-radius: 14px; padding: 0; background: var(--panel); color: var(--ink); box-shadow: 0 20px 60px #0006;
+           width: min(880px, 94vw); max-height: 90vh; display: none; flex-direction: column; }
+  dialog[open] { display: flex; }
+  dialog.small { width: min(440px, 92vw); }
+  dialog::backdrop { background: #0007; }
+  .dh { display: flex; gap: 10px; align-items: flex-start; padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+  .dh .tt { flex: 1; min-width: 0; }
+  .dh h3 { margin: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dh .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .db { padding: 16px 18px; overflow: auto; flex: 1; }
+  .df { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+  .df .left { margin-right: auto; color: var(--muted); font-size: 12.5px; display: flex; gap: 8px; align-items: center; }
+
+  .chat { display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 9px 13px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.user { align-self: flex-end; background: var(--accent-soft); border-bottom-right-radius: 4px; }
+  .msg.assistant { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg .who { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; font-weight: 600; }
+  .msg.tool { align-self: flex-start; font: 12px ui-monospace, monospace; color: var(--muted); padding: 0 13px; max-width: 100%; }
+  .msg.noise { opacity: .6; font-size: 12px; max-height: 70px; overflow: hidden; }
+  .chat.hide-tools .msg.tool, .chat.hide-tools .msg.noise { display: none; }
+
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .field input, .field select, .field textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+                                                 background: var(--bg); color: var(--ink); }
+  .field input:focus, .field textarea:focus, .field select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .field textarea { min-height: 260px; resize: vertical; line-height: 1.6; }
+  .field .help { font-size: 12px; color: var(--muted); }
+  .row2 { display: grid; grid-template-columns: 1fr 180px; gap: 12px; }
+  textarea.raw { width: 100%; min-height: 52vh; font: 13px/1.55 ui-monospace, monospace; padding: 10px; border: 1px solid var(--line);
+                 border-radius: 8px; background: var(--bg); color: var(--ink); resize: vertical; }
+  .dirty { color: var(--accent); font-weight: 600; }
+
+  .toast { position: fixed; bottom: 22px; right: 22px; background: var(--ink); color: var(--panel); padding: 10px 12px 10px 16px;
+           border-radius: 10px; display: flex; gap: 12px; align-items: center; box-shadow: 0 8px 24px #0004; z-index: 30;
+           transform: translateY(200%); transition: transform .2s, visibility .2s; visibility: hidden; max-width: 420px; }
+  .toast.show { transform: translateY(0); visibility: visible; }
+  .toast.err { background: var(--danger); color: #fff; }
+  .toast button { background: none; border: 0; color: var(--accent); font-weight: 700; cursor: pointer; padding: 2px 6px; }
+  .toast.err button { color: #fff; }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><span class="logo">✱</span> Claude Code Manager</div>
+  <div class="nav" id="nav"></div>
+  <div class="side-h">Projects</div>
+  <div class="projects" id="projects"></div>
+  <div class="side-foot">
+    <button class="btn" id="reload" title="Rescan files (R)">↻ Refresh</button>
+    <button class="btn" id="quit" title="Stop the app">✕ Quit</button>
+  </div>
+</aside>
+
+<main id="mainScroll">
+  <div class="topbar">
+    <h1 id="heading"></h1>
+    <div class="controls">
+      <div class="search"><span class="mag">⌕</span><input id="q" type="search" placeholder="Search…" autocomplete="off"><kbd>/</kbd></div>
+      <div class="seg" id="srcSeg"></div>
+      <select id="sort" title="Sort">
+        <option value="recent">Last active</option>
+        <option value="created">Newest started</option>
+        <option value="oldest">Oldest first</option>
+        <option value="size">Largest</option>
+        <option value="prompts">Most prompts</option>
+      </select>
+    </div>
+  </div>
+  <div class="content" id="content"></div>
+</main>
+
+<div class="bulk" id="bulk">
+  <span id="bulkCount"></span>
+  <button class="btn" id="bulkNone">Clear</button>
+  <button class="btn danger" id="bulkDel">🗑️ Delete</button>
+</div>
+
+<dialog id="dlg"></dialog>
+<dialog id="ask" class="small"></dialog>
+<div class="toast" id="toast"><span id="toastMsg"></span><span id="toastAct"></span></div>
+
+<script>
+const TOKEN = "__TOKEN__";
+const SRC = {
+  terminal: { name: "Terminal", label: "Created in terminal", color: "var(--terminal)", ico: "⌨" },
+  vscode:   { name: "VS Code",  label: "Created in VS Code",  color: "var(--vscode)",   ico: "⧉" },
+  app:      { name: "Claude app", label: "Created in Claude app", color: "var(--app)",  ico: "✱" },
+  other:    { name: "Other",    label: "Other / unknown origin", color: "var(--other)", ico: "?" },
+};
+const srcKey = s => (SRC[s] && s !== "other" ? s : "other");
+
+let data = { projects: [], trash: [] };
+const state = { tab: "conv", src: "all", project: null, q: "", sort: "recent" };
+const selected = new Map();
+let renaming = null;
+
+const $ = s => document.querySelector(s);
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value") e.value = v;
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+
+async function api(path, body) {
+  const r = await fetch(path, body
+    ? { method: "POST", headers: { "X-Token": TOKEN, "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    : { headers: { "X-Token": TOKEN } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+/* ---------- formatting ---------- */
+const fmtSize = b => b == null ? "" : b < 1024 ? b + " B" : b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1) + " MB";
+const toDate = ts => ts == null ? null : typeof ts === "number" ? new Date(ts * 1000) : new Date(ts);
+const fmtDate = ts => { const d = toDate(ts); return d ? d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "?"; };
+function ago(ts) {
+  const d = toDate(ts); if (!d) return "?";
+  const s = (Date.now() - d) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  if (s < 86400 * 2) return "yesterday";
+  if (s < 86400 * 30) return Math.floor(s / 86400) + " days ago";
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+const shortName = label => {
+  if (!label) return "?";
+  if (label.startsWith("Claude app")) return "Claude app workspace";
+  const home = label.match(/^\/home\/[^/]+\/?$/);
+  if (home) return "Home folder";
+  return label.split("/").filter(Boolean).pop() || label;
+};
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/* ---------- toast with undo ---------- */
+function toast(msg, { err = false, action = null } = {}) {
+  const t = $("#toast");
+  $("#toastMsg").textContent = msg;
+  $("#toastAct").replaceChildren(action ? el("button", { onclick: () => { t.classList.remove("show"); action.run(); } }, action.label) : "");
+  t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.classList.remove("show"), action ? 7000 : 2800);
+}
+async function undo(trashIds) {
+  try { for (const id of trashIds) await api("/api/trash/restore", { id }); toast("Restored"); }
+  catch (e) { toast(e.message, { err: true }); }
+  load();
+}
+
+/* ---------- confirm / prompt dialog ---------- */
+function ask({ title, text, ok = "OK", danger = false, input = null }) {
+  return new Promise(resolve => {
+    const d = $("#ask");
+    const inp = input ? el("input", { type: "text", value: input.value || "", placeholder: input.placeholder || "" }) : null;
+    const finish = v => { d.close(); resolve(v); };
+    const okBtn = el("button", { class: "btn " + (danger ? "danger solid" : "primary"), onclick: () => finish(inp ? inp.value : true) }, ok);
+    d.replaceChildren(
+      el("div", { class: "dh" }, el("div", { class: "tt" }, el("h3", {}, title))),
+      el("div", { class: "db" }, text ? el("div", { style: "margin-bottom:" + (inp ? "12px" : "0") }, text) : null,
+        inp ? el("div", { class: "field", style: "margin:0" }, inp, input.help ? el("div", { class: "help" }, input.help) : null) : null),
+      el("div", { class: "df" }, el("button", { class: "btn", onclick: () => finish(null) }, "Cancel"), okBtn));
+    d.onclose = () => resolve(null);
+    if (inp) inp.addEventListener("keydown", e => { if (e.key === "Enter") okBtn.click(); });
+    d.showModal();
+    (inp || okBtn).focus(); if (inp) inp.select();
+  });
+}
+
+/* ---------- data ---------- */
+async function load() {
+  try { data = await api("/api/all"); } catch (e) { toast(e.message, { err: true }); }
+  render();
+}
+const allSessions = () => data.projects.flatMap(p => p.sessions.map(s => ({ ...s, label: p.label })));
+const inProject = p => !state.project || p.name === state.project;
+function matchQ(...fields) {
+  if (!state.q) return true;
+  const words = state.q.toLowerCase().split(/\s+/);
+  const hay = fields.join(" ").toLowerCase();
+  return words.every(w => hay.includes(w));
+}
+function sortSessions(list) {
+  const t = s => toDate(s.updated)?.getTime() || s.mtime * 1000 || 0;
+  const c = s => toDate(s.created)?.getTime() || 0;
+  const by = { recent: (a, b) => t(b) - t(a), created: (a, b) => c(b) - c(a), oldest: (a, b) => c(a) - c(b),
+               size: (a, b) => (b.size || 0) - (a.size || 0), prompts: (a, b) => (b.userMessages || 0) - (a.userMessages || 0) };
+  return list.sort(by[state.sort]);
+}
+
+/* ---------- sidebar ---------- */
+function renderSidebar() {
+  const nConv = allSessions().length, nMem = data.projects.reduce((a, p) => a + p.memories.length, 0);
+  const nav = [["conv", "💬", "Conversations", nConv], ["mem", "🧠", "Memories", nMem], ["trash", "🗑️", "Trash", data.trash.length]];
+  $("#nav").replaceChildren(...nav.map(([k, ico, name, n]) =>
+    el("button", { class: "navbtn" + (state.tab === k ? " on" : ""), onclick: () => { state.tab = k; selected.clear(); render(); $("#mainScroll").scrollTop = 0; } },
+      el("span", { class: "ico" }, ico), name, el("span", { class: "n" }, n || ""))));
+
+  const count = p => state.tab === "mem" ? p.memories.length
+    : p.sessions.filter(s => state.src === "all" || srcKey(s.source) === state.src).length;
+  const projs = data.projects.map(p => ({ p, n: count(p) })).filter(x => x.n || state.project === x.p.name)
+    .sort((a, b) => shortName(a.p.label).localeCompare(shortName(b.p.label)));
+  const total = projs.reduce((a, x) => a + x.n, 0);
+  const mk = (name, label, title, n) => el("button", { class: "projbtn" + (state.project === name ? " on" : ""), title,
+      onclick: () => { state.project = state.project === name ? null : name; render(); } },
+    el("span", { class: "nm" }, label), el("span", { class: "n" }, n));
+  $("#projects").replaceChildren(...(state.tab === "trash"
+    ? [el("div", { class: "hint", style: "margin:4px 10px" }, "Everything you delete lands in the trash first.")]
+    : [mk(null, "All projects", "Show everything", total), ...projs.map(({ p, n }) => mk(p.name, shortName(p.label), p.label, n))]));
+}
+
+/* ---------- topbar ---------- */
+function renderTopbar() {
+  const proj = data.projects.find(p => p.name === state.project);
+  const titles = { conv: "Conversations", mem: "Memories", trash: "Trash" };
+  $("#heading").replaceChildren(titles[state.tab], ...(proj && state.tab !== "trash" ? [el("small", { title: proj.label }, "in " + proj.label)] : []));
+  $("#q").placeholder = { conv: "Search titles and prompts…", mem: "Search memories…", trash: "Search trash…" }[state.tab];
+
+  const seg = $("#srcSeg");
+  seg.style.display = state.tab === "conv" ? "" : "none";
+  $("#sort").style.display = state.tab === "conv" ? "" : "none";
+  if (state.tab !== "conv") return;
+  const ss = allSessions().filter(s => !state.project || s.project === state.project);
+  const n = k => ss.filter(s => srcKey(s.source) === k).length;
+  const opts = [["all", "All", null, ss.length], ...["terminal", "vscode", "app"].map(k => [k, SRC[k].name, SRC[k].color, n(k)])];
+  if (n("other")) opts.push(["other", "Other", SRC.other.color, n("other")]);
+  seg.replaceChildren(...opts.map(([k, name, color, c]) =>
+    el("button", { class: state.src === k ? "on" : "", onclick: () => { state.src = k; render(); } },
+      color ? el("span", { class: "dot", style: "background:" + color }) : null, name, el("span", { class: "n" }, c))));
+}
+
+/* ---------- conversations ---------- */
+function renderConversations(box) {
+  const list = sortSessions(allSessions().filter(s =>
+    (!state.project || s.project === state.project) &&
+    (state.src === "all" || srcKey(s.source) === state.src) &&
+    matchQ(s.title, s.firstPrompt, s.label, s.id)));
+
+  if (!list.length) return box.append(emptyState(state.q ? "🔍" : "💬", state.q ? `Nothing matches “${state.q}”.` : "No conversations here."));
+
+  for (const k of ["terminal", "vscode", "app", "other"]) {
+    const group = list.filter(s => srcKey(s.source) === k);
+    if (!group.length) continue;
+    const allSel = group.every(s => selected.has(key(s)));
+    const selAll = el("input", { type: "checkbox", onchange: e => {
+      for (const s of group) e.target.checked ? selected.set(key(s), s) : selected.delete(key(s));
+      render(); } });
+    selAll.checked = allSel;
+    box.append(el("div", { class: "section" },
+      el("h2", {}, el("span", { class: "dot", style: "background:" + SRC[k].color }), SRC[k].label, el("span", { class: "n" }, group.length)),
+      el("div", { class: "line" }),
+      el("label", {}, selAll, "Select all")));
+    box.append(el("div", { class: "list" }, group.map(convItem)));
+  }
+  box.append(el("p", { class: "hint" }, "Click a conversation to read it. Hover for rename / delete. Deleted items can be restored from Trash."));
+}
+
+const key = s => s.project + "/" + s.id;
+
+function convItem(s) {
+  const k = key(s);
+  const cb = el("input", { type: "checkbox", title: "Select", onclick: e => e.stopPropagation(),
+    onchange: e => { e.target.checked ? selected.set(k, s) : selected.delete(k); render(); } });
+  cb.checked = selected.has(k);
+
+  let titleEl;
+  if (renaming === k) {
+    titleEl = el("input", { class: "rename", value: s.customTitle || s.title, onclick: e => e.stopPropagation(),
+      onkeydown: e => { if (e.key === "Enter") commitRename(s, e.target.value); if (e.key === "Escape") { renaming = null; render(); } },
+      onblur: e => commitRename(s, e.target.value) });
+    setTimeout(() => { titleEl.focus(); titleEl.select(); });
+  } else titleEl = el("div", { class: "t", title: s.title }, s.title);
+
+  const meta = [
+    state.src === "all" ? el("span", { class: "pill src", style: "color:" + SRC[srcKey(s.source)].color },
+      el("span", { class: "dot", style: "background:currentColor" }), SRC[srcKey(s.source)].name) : null,
+    !state.project ? el("span", { title: s.label }, "📁 " + shortName(s.label)) : null,
+    el("span", { title: "Started " + fmtDate(s.created) + "\nLast active " + fmtDate(s.updated || s.mtime) }, ago(s.updated || s.mtime)),
+    el("span", {}, plural(s.userMessages ?? 0, "prompt")),
+    el("span", {}, fmtSize(s.size)),
+    s.active ? el("span", { class: "pill", style: "color:var(--ok)", title: "Written to in the last 2 minutes, probably still open" }, "● open") : null,
+    s.remote ? el("span", { class: "pill", style: "color:var(--muted)", title: "Was used via Remote Control" }, "remote") : null,
+  ].filter(Boolean);
+  const metaEls = meta.flatMap((m, i) => i ? [el("span", { class: "sep" }, "·"), m] : [m]);
+
+  return el("div", { class: "item" + (cb.checked ? " sel" : ""), tabindex: 0,
+      onclick: () => renaming !== k && openConv(s),
+      onkeydown: e => { if (e.key === "Enter" && e.target.classList.contains("item")) openConv(s);
+                        if (e.key === "Delete" && e.target.classList.contains("item")) deleteSessions([s]); } },
+    cb,
+    el("div", { style: "min-width:0" }, titleEl, el("div", { class: "m" }, metaEls),
+      s.firstPrompt && s.firstPrompt !== s.title ? el("div", { class: "s" }, s.firstPrompt) : null),
+    el("div", { class: "acts" },
+      el("button", { class: "icon", title: "Rename", onclick: e => { e.stopPropagation(); renaming = k; render(); } }, "✎"),
+      el("button", { class: "icon del", title: "Delete (moves to trash)", onclick: e => { e.stopPropagation(); deleteSessions([s]); } }, "🗑️")));
+}
+
+async function commitRename(s, value) {
+  if (renaming !== key(s)) return;
+  renaming = null;
+  value = value.trim();
+  if (!value || value === s.title) return render();
+  try { await api("/api/rename-session", { project: s.project, id: s.id, title: value }); toast("Renamed"); }
+  catch (e) { toast(e.message, { err: true }); }
+  load();
+}
+
+async function deleteSessions(items) {
+  items = items.map(s => ({ project: s.project, id: s.id }));
+  try {
+    let r = await api("/api/delete-sessions", { items });
+    let trash = r.trash || [];
+    if (r.active.length) {
+      const ok = await ask({ title: "Delete an open conversation?", danger: true, ok: "Delete anyway",
+        text: `${r.active.length === 1 ? "This conversation was" : r.active.length + " conversations were"} used in the last 2 minutes and may still be open in Claude Code (possibly even the one that built this app). If you delete it, that session can't be resumed.` });
+      if (ok) { const r2 = await api("/api/delete-sessions", { items: items.filter(i => r.active.includes(i.id)), force: true }); trash = trash.concat(r2.trash || []); }
+    }
+    for (const it of items) selected.delete(it.project + "/" + it.id);
+    if (trash.length) toast(trash.length === 1 ? "Conversation moved to trash" : `${trash.length} conversations moved to trash`,
+                            { action: { label: "Undo", run: () => undo(trash) } });
+  } catch (e) { toast(e.message, { err: true }); }
+  load();
+}
+
+async function openConv(s) {
+  const d = $("#dlg");
+  const chat = el("div", { class: "chat hide-tools" }, el("div", { class: "empty" }, "Loading…"));
+  const toolsCb = el("input", { type: "checkbox", onchange: e => chat.classList.toggle("hide-tools", !e.target.checked) });
+  d.replaceChildren(
+    el("div", { class: "dh" },
+      el("div", { class: "tt" }, el("h3", { title: s.title }, s.title),
+        el("div", { class: "sub" }, el("span", { style: "color:" + SRC[srcKey(s.source)].color }, "● " + SRC[srcKey(s.source)].name),
+          ` · ${s.label} · started ${fmtDate(s.created)} · ${plural(s.userMessages ?? 0, "prompt")} · ${fmtSize(s.size)}`)),
+      el("button", { class: "icon", title: "Close (Esc)", onclick: () => d.close() }, "✕")),
+    el("div", { class: "db", id: "chatScroll" }, chat),
+    el("div", { class: "df" },
+      el("label", { class: "left" }, toolsCb, "Show tool calls & system messages"),
+      el("button", { class: "btn", onclick: () => { d.close(); renaming = key(s); state.tab = "conv"; render(); } }, "✎ Rename"),
+      el("button", { class: "btn danger", onclick: () => { d.close(); deleteSessions([s]); } }, "🗑️ Delete")));
+  d.showModal();
+  try {
+    const { messages } = await api(`/api/conversation?project=${encodeURIComponent(s.project)}&id=${s.id}`);
+    chat.replaceChildren(...(messages.length ? messages.map(m =>
+      m.role === "tool" ? el("div", { class: "msg tool" }, "→ " + m.text)
+      : el("div", { class: `msg ${m.role}${m.noise ? " noise" : ""}` },
+          el("span", { class: "who" }, (m.role === "user" ? "You" : "Claude") + (m.ts ? " · " + fmtDate(m.ts) : "")), m.text))
+      : [el("div", { class: "empty" }, "No messages.")]));
+  } catch (e) { chat.replaceChildren(el("div", { class: "empty" }, e.message)); }
+}
+
+/* ---------- memories ---------- */
+function renderMemories(box) {
+  let any = false;
+  const projs = data.projects.filter(inProject)
+    .sort((a, b) => shortName(a.label).localeCompare(shortName(b.label)));
+  for (const p of projs) {
+    const mems = p.memories.filter(m => matchQ(m.name, m.meta.name, m.meta.description, p.label))
+      .sort((a, b) => (a.name === "MEMORY.md") - (b.name === "MEMORY.md") || b.mtime - a.mtime);
+    if (!mems.length && (state.q || !state.project)) continue;
+    any = true;
+    box.append(el("div", { class: "section" },
+      el("h2", { title: p.label }, "📁 " + shortName(p.label), el("span", { class: "n" }, mems.length)), el("div", { class: "line" })));
+    box.append(el("div", { class: "mem-grid" },
+      mems.map(m => {
+        const isIndex = m.name === "MEMORY.md";
+        return el("div", { class: "card", tabindex: 0, onclick: () => openMemory(p, m.name), onkeydown: e => e.key === "Enter" && openMemory(p, m.name) },
+          el("div", { class: "t" }, isIndex ? "📋 Index (MEMORY.md)" : (m.meta.name || m.name),
+            m.meta.type ? el("span", { class: "pill type-" + m.meta.type }, m.meta.type) : null),
+          el("div", { class: "d" }, isIndex ? "The list of memories Claude loads at the start of every session in this project." : (m.meta.description || "No description")),
+          el("div", { class: "f" }, `${m.name} · edited ${ago(m.mtime)}`));
+      }),
+      state.q ? null : el("div", { class: "card add", tabindex: 0, onclick: () => newMemory(p) }, "+ New memory")));
+  }
+  if (!any) box.append(emptyState("🧠", state.q ? `No memories match “${state.q}”.` : "No memories yet."));
+  else box.append(el("p", { class: "hint" }, "Deleting a memory also removes its line from the project's MEMORY.md index. Undo / Restore puts it back."));
+}
+
+const TYPES = ["user", "feedback", "project", "reference"];
+function parseMemory(txt) {
+  const m = txt.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!m) return null;
+  const unq = v => { v = v.trim(); if (/^".*"$/.test(v)) { try { return JSON.parse(v); } catch {} } if (/^'.*'$/.test(v)) return v.slice(1, -1).replace(/''/g, "'"); return v; };
+  const out = { name: "", description: "", type: "", body: m[2].replace(/^\n/, ""), head: m[1] };
+  for (const line of m[1].split(/\r?\n/)) {
+    let r;
+    if ((r = line.match(/^name:\s*(.*)$/))) out.name = unq(r[1]);
+    else if ((r = line.match(/^description:\s*(.*)$/))) out.description = unq(r[1]);
+    else if ((r = line.match(/^\s*type:\s*(.*)$/))) out.type = unq(r[1]);
+  }
+  return out;
+}
+// Rewrites only name / description / type in the existing front matter; every other field is kept as-is.
+function buildMemory(f, head = "name: \ndescription: \nmetadata:\n  type: ") {
+  const q = v => { v = v.trim().replace(/\s*\n\s*/g, " "); return /^[\w][^:#"'{}\[\]]*$/.test(v) && !/:\s/.test(v) ? v : JSON.stringify(v); };
+  const lines = head.split(/\r?\n/);
+  const set = (re, text, fallbackAt) => {
+    const i = lines.findIndex(l => re.test(l));
+    if (i >= 0) lines[i] = lines[i].match(/^\s*/)[0] + text;
+    else if (fallbackAt === "metadata") {
+      const mi = lines.findIndex(l => /^metadata:\s*$/.test(l));
+      mi >= 0 ? lines.splice(mi + 1, 0, "  " + text) : lines.push("metadata:", "  " + text);
+    } else lines.unshift(text);
+  };
+  set(/^\s*type:/, "type: " + f.type, "metadata");
+  const wasQuoted = re => lines.some(l => re.test(l) && /:\s*"/.test(l));
+  const qq = (re, v) => wasQuoted(re) ? JSON.stringify(v.trim().replace(/\s*\n\s*/g, " ")) : q(v);
+  set(/^description:/, "description: " + qq(/^description:/, f.description));
+  set(/^name:/, "name: " + qq(/^name:/, f.name));
+  if (!/^name:/.test(lines[0])) { const i = lines.findIndex(l => /^name:/.test(l)); lines.unshift(lines.splice(i, 1)[0]); }
+  return `---\n${lines.join("\n")}\n---\n\n${f.body.replace(/^\n+/, "")}`;
+}
+
+async function openMemory(p, name, isNew = false, initial = "") {
+  let content = initial;
+  if (!isNew) {
+    try { content = (await api(`/api/memory?project=${encodeURIComponent(p.name)}&name=${encodeURIComponent(name)}`)).content; }
+    catch (e) { return toast(e.message, { err: true }); }
+  }
+  const d = $("#dlg");
+  const isIndex = name === "MEMORY.md";
+  let parsed = isIndex ? null : parseMemory(content);
+  let mode = parsed ? "form" : "raw";
+  let saved = content;
+  const dirtyEl = el("span", {});
+
+  const f = {
+    name: el("input", { type: "text", placeholder: "Short title" }),
+    description: el("input", { type: "text", placeholder: "One line: when should Claude recall this?" }),
+    type: el("select", {}, TYPES.map(t => el("option", { value: t }, t))),
+    body: el("textarea", { spellcheck: "true", placeholder: "The memory itself…" }),
+  };
+  const raw = el("textarea", { class: "raw", spellcheck: "false" });
+  let head;
+  const current = () => mode === "form"
+    ? buildMemory({ name: f.name.value, description: f.description.value, type: f.type.value, body: f.body.value }, head) : raw.value;
+  const fill = txt => {
+    raw.value = txt;
+    const pm = parseMemory(txt);
+    if (pm) { head = pm.head; f.name.value = pm.name; f.description.value = pm.description; f.type.value = TYPES.includes(pm.type) ? pm.type : "user"; f.body.value = pm.body; }
+    return pm;
+  };
+  fill(content);
+  if (mode === "form") saved = current(); // normalised form of the file, so just opening it isn't "unsaved"
+  const isDirty = () => current() !== saved;
+  const refreshDirty = () => dirtyEl.replaceChildren(isDirty() ? el("span", { class: "dirty" }, "● Unsaved changes") : (isNew ? "" : "No unsaved changes"));
+
+  const body = el("div", { class: "db" });
+  const toggle = el("button", { class: "btn", onclick: () => {
+    if (mode === "form") { raw.value = current(); mode = "raw"; }
+    else { if (!fill(raw.value)) return toast("The file needs a --- front matter block to be edited as a form.", { err: true }); mode = "form"; }
+    draw(); } });
+  function draw() {
+    toggle.textContent = mode === "form" ? "Edit raw file" : "Edit as form";
+    toggle.style.display = isIndex || (mode === "raw" && !parseMemory(raw.value)) ? "none" : "";
+    body.replaceChildren(...(mode === "form" ? [
+      el("div", { class: "row2" },
+        el("div", { class: "field" }, el("label", {}, "Name"), f.name),
+        el("div", { class: "field" }, el("label", {}, "Type"), f.type)),
+      el("div", { class: "field" }, el("label", {}, "Description"), f.description,
+        el("div", { class: "help" }, "Claude reads this line to decide whether the memory is relevant.")),
+      el("div", { class: "field" }, el("label", {}, "Memory"), f.body),
+    ] : [
+      isIndex ? el("p", { class: "hint", style: "margin:0 0 10px" }, "One line per memory, like: - [Title](file.md) — short hook") : null,
+      raw]).filter(Boolean));
+    refreshDirty();
+  }
+  for (const x of [...Object.values(f), raw]) x.addEventListener("input", refreshDirty);
+
+  async function save() {
+    if (mode === "form" && !f.name.value.trim()) return toast("Give the memory a name", { err: true });
+    try {
+      await api("/api/save-memory", { project: p.name, name, content: current(), create: isNew });
+      saved = current(); isNew = false; refreshDirty(); toast("Saved"); load();
+    } catch (e) { toast(e.message, { err: true }); }
+  }
+
+  d.replaceChildren(
+    el("div", { class: "dh" },
+      el("div", { class: "tt" }, el("h3", {}, isNew ? "New memory" : isIndex ? "Memory index" : (parsed?.name || name)),
+        el("div", { class: "sub" }, `📁 ${shortName(p.label)} · ${name}`)),
+      el("button", { class: "icon", title: "Close (Esc)", onclick: () => guardedClose() }, "✕")),
+    body,
+    el("div", { class: "df" },
+      el("div", { class: "left" }, dirtyEl),
+      toggle,
+      isNew ? null : el("button", { class: "btn danger", onclick: async () => {
+        d.close();
+        try { const r = await api("/api/delete-memory", { project: p.name, name });
+              toast("Memory moved to trash", { action: { label: "Undo", run: () => undo(r.trash) } }); }
+        catch (e) { toast(e.message, { err: true }); }
+        load(); } }, "🗑️ Delete"),
+      el("button", { class: "btn primary", onclick: save, title: "Ctrl+S" }, "Save")));
+  d.onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); save(); } };
+  async function guardedClose() {
+    if (!isDirty() || await ask({ title: "Discard changes?", text: "You have unsaved changes to this memory.", ok: "Discard", danger: true })) d.close();
+  }
+  d.oncancel = e => { if (isDirty()) { e.preventDefault(); guardedClose(); } };
+  d.onclose = () => { d.onkeydown = d.oncancel = d.onclose = null; };
+  draw();
+  d.showModal();
+  (mode === "form" ? (isNew ? f.description : f.body) : raw).focus();
+}
+
+async function newMemory(p) {
+  const title = await ask({ title: "New memory", ok: "Create", text: `In 📁 ${shortName(p.label)}`,
+    input: { placeholder: "e.g. Prefers short answers", help: "A short title. You'll write the details next." } });
+  if (!title || !title.trim()) return;
+  const slug = title.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "memory";
+  if (p.memories.some(m => m.name === slug + ".md")) return toast("A memory with that name already exists", { err: true });
+  openMemory(p, slug + ".md", true, buildMemory({ name: slug, description: title.trim(), type: "user", body: "" }));
+}
+
+/* ---------- trash ---------- */
+function renderTrash(box) {
+  const items = data.trash.filter(t => matchQ(t.label, t.project));
+  if (!data.trash.length) return box.append(emptyState("✨", "Trash is empty."));
+  box.append(el("div", { class: "section" },
+    el("h2", {}, "Deleted items", el("span", { class: "n" }, items.length)), el("div", { class: "line" }),
+    el("button", { class: "btn danger", onclick: async () => {
+      if (!await ask({ title: "Empty the trash?", text: `This permanently deletes ${plural(data.trash.length, "item")}. This can't be undone.`, ok: "Delete forever", danger: true })) return;
+      await api("/api/trash/purge", {}); toast("Trash emptied"); load(); } }, "Empty trash")));
+  box.append(el("div", { class: "list" }, items.map(t => {
+    const proj = data.projects.find(p => p.name === t.project);
+    return el("div", { class: "item", style: "grid-template-columns:26px 1fr auto; cursor:default" },
+      el("span", { style: "font-size:17px" }, t.kind === "memory" ? "🧠" : "💬"),
+      el("div", { style: "min-width:0" }, el("div", { class: "t" }, t.label),
+        el("div", { class: "m" }, `${t.kind === "memory" ? "Memory" : "Conversation"} · 📁 ${shortName(proj ? proj.label : t.project)} · deleted ${ago(t.deleted)}`)),
+      el("div", { style: "display:flex; gap:6px" },
+        el("button", { class: "btn", onclick: async () => { try { await api("/api/trash/restore", { id: t.id }); toast("Restored"); } catch (e) { toast(e.message, { err: true }); } load(); } }, "↩ Restore"),
+        el("button", { class: "icon del", title: "Delete forever", onclick: async () => {
+          if (!await ask({ title: "Delete forever?", text: `“${t.label}” will be permanently deleted.`, ok: "Delete forever", danger: true })) return;
+          await api("/api/trash/purge", { id: t.id }); load(); } }, "✕")));
+  })));
+}
+
+const emptyState = (ico, msg) => el("div", { class: "empty" }, el("div", { class: "big" }, ico), msg);
+
+/* ---------- render ---------- */
+function render() {
+  renderSidebar();
+  renderTopbar();
+  const box = $("#content"); box.replaceChildren();
+  ({ conv: renderConversations, mem: renderMemories, trash: renderTrash })[state.tab](box);
+  document.body.classList.toggle("selecting", selected.size > 0);
+  $("#bulk").classList.toggle("show", selected.size > 0 && state.tab === "conv");
+  $("#bulkCount").textContent = plural(selected.size, "conversation") + " selected";
+}
+
+$("#q").addEventListener("input", e => { state.q = e.target.value.trim(); render(); });
+$("#q").addEventListener("keydown", e => { if (e.key === "Escape") { e.target.value = ""; state.q = ""; render(); e.target.blur(); } });
+$("#sort").addEventListener("change", e => { state.sort = e.target.value; render(); });
+$("#reload").onclick = () => { load(); toast("Refreshed"); };
+$("#bulkNone").onclick = () => { selected.clear(); render(); };
+$("#bulkDel").onclick = () => deleteSessions([...selected.values()]);
+$("#quit").onclick = async () => {
+  await api("/api/quit", {}).catch(() => {});
+  document.body.style.display = "block";
+  document.body.replaceChildren(el("div", { class: "empty", style: "padding-top:30vh" }, el("div", { class: "big" }, "👋"), "Stopped. You can close this tab."));
+};
+document.addEventListener("keydown", e => {
+  if (document.querySelector("dialog[open]") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (e.key === "/") { e.preventDefault(); $("#q").focus(); }
+  else if (e.key === "r") load();
+  else if (e.key === "1") { state.tab = "conv"; render(); }
+  else if (e.key === "2") { state.tab = "mem"; render(); }
+  else if (e.key === "3") { state.tab = "trash"; render(); }
+  else if (e.key === "Escape" && selected.size) { selected.clear(); render(); }
+});
+setInterval(() => api("/api/ping").catch(() => {}), 20000);
+if (new URLSearchParams(location.search).has("app")) { $("#quit").remove(); $("#reload").textContent = "↻ Refresh list"; }
+render();
+load();
+</script>
+</body>
+</html>
