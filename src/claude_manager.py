@@ -9,6 +9,7 @@ Deletions go to a trash folder (~/.local/share/claude-manager/trash) and can be 
 import http.server
 import json
 import os
+import subprocess
 import re
 import secrets
 import shutil
@@ -562,6 +563,10 @@ def ensure_installed(force=False):
         desktop.write_text(entry)
         changed = True
     if changed:
+        try:   # GNOME Shell only rescans an icon theme when its folder's mtime changes
+            os.utime(icon.parents[2])
+        except OSError:
+            pass
         for cmd in (["update-desktop-database", str(apps)], ["kbuildsycoca6"], ["gtk-update-icon-cache", "-q", str(icon.parents[2])]):
             try:
                 import subprocess
@@ -578,6 +583,23 @@ def uninstall():
 
 
 def prefers_dark():
+    try:   # freedesktop portal: GNOME, KDE and others report the dark/light choice here
+        out = subprocess.run(["gdbus", "call", "--session", "-d", "org.freedesktop.portal.Desktop",
+                              "-o", "/org/freedesktop/portal/desktop", "-m", "org.freedesktop.portal.Settings.Read",
+                              "org.freedesktop.appearance", "color-scheme"],
+                             capture_output=True, text=True, timeout=3).stdout
+        m = re.search(r"uint32 (\d)", out)
+        if m and m.group(1) != "0":
+            return m.group(1) == "1"
+    except Exception:
+        pass
+    try:
+        out = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+                             capture_output=True, text=True, timeout=3).stdout
+        if "dark" in out:
+            return True
+    except Exception:
+        pass
     try:
         kg = (HOME / ".config" / "kdeglobals").read_text(errors="replace")
         m = re.search(r"^ColorScheme=(.*)$", kg, re.M)
